@@ -53,6 +53,10 @@ jobs:
           gradle-version: '9.3.1'
 
       - name: Build APK
+            - name: Check APK SHA-1
+        run: |
+          APK=$(find "$PROJECT_DIR/app/build/outputs/apk/debug" -name "*.apk" | head -n 1)
+          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -n 1)/apksigner verify --print-certs "$APK"
         run: gradle -p "$PROJECT_DIR" assembleDebug
 
       - name: Upload APK
