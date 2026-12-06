@@ -1,0 +1,62 @@
+
+name: Saratoga Pro Build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Find and extract project ZIP
+        run: |
+          mkdir -p "$RUNNER_TEMP/saratoga"
+          ZIP_FILE=""
+
+          for f in ./*; do
+            [ -f "$f" ] || continue
+            if unzip -tq "$f" >/dev/null 2>&1; then
+              ZIP_FILE="$f"
+              break
+            fi
+          done
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "No ZIP archive found"
+            exit 1
+          fi
+
+          unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/saratoga"
+
+          PROJECT_DIR=$(dirname "$(find "$RUNNER_TEMP/saratoga" -name settings.gradle.kts -print -quit)")
+
+          if [ "$PROJECT_DIR" = "." ] || [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
+            echo "Android project not found"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Build APK
+        run: gradle -p "$PROJECT_DIR" assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Saratoga-Pro-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
